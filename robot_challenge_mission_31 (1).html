@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ROBOT CHALLENGE — MISSION 31</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #060812;
+      --neon-blue: #0088ff;
+      --neon-violet: #8a2be2;
+      --neon-cyan: #00f0ff;
+      --danger: #ff3366;
+      --warn: #ffb800;
+      --ok: #00ffaa;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: #e6f4ff;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', monospace;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: linear-gradient(135deg, rgba(10, 16, 36, 0.78), rgba(14, 10, 32, 0.72));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 136, 255, 0.08);
+    }
+
+    .neon-btn {
+      background: linear-gradient(135deg, rgba(0, 136, 255, 0.22), rgba(138, 43, 226, 0.22));
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      color: #e6f7ff;
+      transition: all 0.18s ease;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+    }
+
+    .neon-btn:hover {
+      background: linear-gradient(135deg, rgba(0, 136, 255, 0.4), rgba(138, 43, 226, 0.4));
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .neon-btn:active {
+      transform: translateY(1px);
+    }
+
+    .neon-btn.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.35), rgba(0, 136, 255, 0.45));
+      border-color: var(--neon-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.55);
+    }
+
+    .glow-text-cyan {
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+    }
+
+    .glow-text-violet {
+      text-shadow: 0 0 12px rgba(138, 43, 226, 0.75);
+    }
+
+    /* Viewport containers */
+    #viewports {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: var(--bg-dark);
+    }
+
+    #view3d-container, #view2d-container {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #view2d-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #0c1326 0%, #05070f 100%);
+    }
+
+    /* Split layout responsiveness */
+    .mode-3d #view3d-container { width: 100%; display: block; }
+    .mode-3d #view2d-container { display: none; }
+
+    .mode-2d #view3d-container { display: none; }
+    .mode-2d #view2d-container { width: 100%; display: block; }
+
+    .mode-dual #view3d-container {
+      width: 50%;
+      display: block;
+      border-right: 2px solid rgba(0, 240, 255, 0.35);
+    }
+    .mode-dual #view2d-container {
+      width: 50%;
+      display: block;
+    }
+
+    @media (max-width: 768px) {
+      #viewports.mode-dual {
+        flex-direction: column;
+      }
+      .mode-dual #view3d-container {
+        width: 100%;
+        height: 55%;
+        border-right: none;
+        border-bottom: 2px solid rgba(0, 240, 255, 0.35);
+      }
+      .mode-dual #view2d-container {
+        width: 100%;
+        height: 45%;
+      }
+    }
+
+    /* Virtual Joystick */
+    #joystick-base {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(0, 136, 255, 0.14) 0%, rgba(10, 14, 30, 0.72) 70%);
+      border: 2px solid rgba(0, 240, 255, 0.45);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.2), inset 0 0 18px rgba(138, 43, 226, 0.2);
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #00f0ff, #0088ff 60%, #8a2be2);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.75);
+      pointer-events: none;
+    }
+
+    /* Wheel RPM bar center split */
+    .wheel-bar-track {
+      position: relative;
+      height: 8px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .wheel-bar-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.35);
+      z-index: 2;
+    }
+    .wheel-bar-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 9999px;
+      transition: width 0.05s linear, left 0.05s linear;
+    }
+
+    /* Collision Flash */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 45%, rgba(255, 51, 102, 0.45) 100%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 30;
+    }
+    #damage-flash.active {
+      opacity: 1;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- Viewports Layer -->
+  <div id="viewports" class="mode-3d">
+    <div id="view3d-container"></div>
+    <div id="view2d-container">
+      <canvas id="view2d-canvas"></canvas>
+      <div class="absolute top-3 left-3 glass-panel px-2.5 py-1 rounded-lg text-[10px] font-tech tracking-widest text-cyan-300 pointer-events-none">
+        MAPPA TATTICA 2D
+      </div>
+    </div>
+  </div>
+
+  <!-- Collision flash overlay -->
+  <div id="damage-flash"></div>
+
+  <!-- Toast / Alert Banner -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div id="toast-inner" class="glass-panel px-4 py-2 rounded-xl border border-pink-500/70 bg-rose-950/75 text-rose-100 text-xs sm:text-sm font-tech tracking-wider flex items-center gap-2 shadow-lg">
+      <span id="toast-icon">⚠️</span>
+      <span id="toast-text">COLLISIONE RILEVATA!</span>
+    </div>
+  </div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Mission status -->
+    <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-600 to-purple-600 flex items-center justify-center shadow-lg">
+        <span class="font-tech font-bold text-xs text-white">31</span>
+      </div>
+      <div class="leading-tight">
+        <div class="font-tech font-bold text-xs sm:text-sm tracking-wider glow-text-cyan text-white">SFIDA APPLICATIVA O CASO DI STUDIO</div>
+        <div id="hud-mission-name" class="text-[10px] sm:text-xs text-cyan-300 font-medium">MISSIONE 1 — Percorso a ostacoli</div>
+      </div>
+    </div>
+
+    <!-- Center Timer / Score / Collisions -->
+    <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-3 sm:gap-5 pointer-events-auto">
+      <div class="text-center">
+        <div class="text-[9px] uppercase tracking-widest text-slate-400">Tempo</div>
+        <div id="hud-timer" class="font-tech text-xs sm:text-sm text-cyan-300">00:00.0</div>
+      </div>
+      <div class="h-6 w-px bg-cyan-500/20"></div>
+      <div class="text-center">
+        <div class="text-[9px] uppercase tracking-widest text-slate-400">Punteggio</div>
+        <div id="hud-score" class="font-tech text-xs sm:text-sm text-emerald-300">1000</div>
+      </div>
+      <div class="h-6 w-px bg-cyan-500/20"></div>
+      <div class="text-center">
+        <div class="text-[9px] uppercase tracking-widest text-slate-400">Urti</div>
+        <div id="hud-collisions" class="font-tech text-xs sm:text-sm text-rose-300">0</div>
+      </div>
+    </div>
+
+    <!-- View Mode Switcher & Actions -->
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button data-view="3d" class="view-btn neon-btn active px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech">3D</button>
+      <button data-view="2d" class="view-btn neon-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech">2D</button>
+      <button data-view="dual" class="view-btn neon-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech">DOPPIA</button>
+      <div class="h-5 w-px bg-cyan-500/25 mx-1"></div>
+      <button id="btn-pause" class="neon-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech" title="Pausa">⏸</button>
+      <button id="btn-reset" class="neon-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech" title="Ricomincia">↺</button>
+      <button id="btn-menu" class="neon-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-tech" title="Menu">☰</button>
+    </div>
+  </header>
+
+  <!-- LEFT TELEMETRY PANEL (Collapsible on small screens) -->
+  <aside id="telemetry-panel" class="fixed left-2 top-20 sm:top-20 z-20 w-56 sm:w-64 glass-panel rounded-2xl p-3 space-y-2.5 pointer-events-auto max-h-[58vh] sm:max-h-[72vh] overflow-y-auto hidden md:block">
+    <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5">
+      <span class="font-tech text-[11px] tracking-widest text-cyan-300">TELEMETRIA LIVE</span>
+      <span id="hud-mission-badge" class="text-[9px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 font-tech">ATTIVA</span>
+    </div>
+
+    <!-- Kinematics Grid -->
+    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Velocità</div>
+        <div class="font-tech text-cyan-300 text-xs"><span id="tel-speed">0.00</span> <span class="text-[9px] text-slate-400">m/s</span></div>
+      </div>
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Accelerazione</div>
+        <div class="font-tech text-blue-300 text-xs"><span id="tel-accel">0.00</span> <span class="text-[9px] text-slate-400">m/s²</span></div>
+      </div>
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Centripeta</div>
+        <div class="font-tech text-purple-300 text-xs"><span id="tel-centripetal">0.00</span> <span class="text-[9px] text-slate-400">m/s²</span></div>
+      </div>
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Distanza</div>
+        <div class="font-tech text-emerald-300 text-xs"><span id="tel-dist">0.0</span> <span class="text-[9px] text-slate-400">m</span></div>
+      </div>
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Posizione X / Y</div>
+        <div class="font-tech text-slate-100 text-[10px]"><span id="tel-pos-x">0.0</span> , <span id="tel-pos-y">0.0</span></div>
+      </div>
+      <div class="bg-slate-900/60 rounded-xl p-2 border border-white/5">
+        <div class="text-[9px] text-slate-400">Orientamento</div>
+        <div class="font-tech text-amber-300 text-xs"><span id="tel-heading">0</span>°</div>
+      </div>
+    </div>
+
+    <!-- Grip & Stability -->
+    <div class="space-y-1.5 bg-slate-900/60 rounded-xl p-2.5 border border-white/5">
+      <div class="flex justify-between text-[10px]">
+        <span class="text-slate-300">Superficie / Aderenza</span>
+        <span id="tel-grip-status" class="font-tech text-emerald-300">STABILE</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button data-surface="rubber" class="surface-btn neon-btn active text-[9px] py-1 rounded-lg font-tech">GOMMA</button>
+        <button data-surface="asphalt" class="surface-btn neon-btn text-[9px] py-1 rounded-lg font-tech">ASFALTO</button>
+        <button data-surface="ice" class="surface-btn neon-btn text-[9px] py-1 rounded-lg font-tech">GHIACCIO</button>
+      </div>
+      <div class="pt-1">
+        <div class="flex justify-between text-[9px] text-slate-400 mb-0.5">
+          <span>Rischio ribaltamento / Slittamento</span>
+          <span id="tel-risk-pct" class="font-tech text-slate-200">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="tel-risk-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Mecanum Wheels RPM -->
+    <div class="space-y-1.5 bg-slate-900/60 rounded-xl p-2.5 border border-white/5">
+      <div class="text-[10px] font-tech text-cyan-300 tracking-wider">RUOTE MECANUM (RPM)</div>
+      <div class="space-y-1.5 text-[10px]">
+        <div>
+          <div class="flex justify-between"><span class="text-slate-300">FL (Ant. Sx)</span><span id="rpm-fl" class="font-tech text-cyan-200">0</span></div>
+          <div class="wheel-bar-track"><div class="wheel-bar-center"></div><div id="bar-fl" class="wheel-bar-fill bg-cyan-400" style="left:50%;width:0%;"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between"><span class="text-slate-300">FR (Ant. Dx)</span><span id="rpm-fr" class="font-tech text-cyan-200">0</span></div>
+          <div class="wheel-bar-track"><div class="wheel-bar-center"></div><div id="bar-fr" class="wheel-bar-fill bg-cyan-400" style="left:50%;width:0%;"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between"><span class="text-slate-300">RL (Post. Sx)</span><span id="rpm-rl" class="font-tech text-cyan-200">0</span></div>
+          <div class="wheel-bar-track"><div class="wheel-bar-center"></div><div id="bar-rl" class="wheel-bar-fill bg-cyan-400" style="left:50%;width:0%;"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between"><span class="text-slate-300">RR (Post. Dx)</span><span id="rpm-rr" class="font-tech text-cyan-200">0</span></div>
+          <div class="wheel-bar-track"><div class="wheel-bar-center"></div><div id="bar-rr" class="wheel-bar-fill bg-cyan-400" style="left:50%;width:0%;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Objective & Obstacle Status -->
+    <div class="bg-slate-900/60 rounded-xl p-2.5 border border-white/5 text-[10px] space-y-1">
+      <div class="flex justify-between">
+        <span class="text-slate-400">Ostacoli:</span>
+        <span id="tel-obstacle-status" class="font-tech text-emerald-300">VIA LIBERA</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-400">Obiettivo:</span>
+        <span id="tel-objective" class="font-tech text-cyan-300">Traguardo</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Telemetry Toggle Button -->
+  <button id="btn-toggle-telemetry" class="fixed left-2 top-20 z-20 md:hidden glass-panel neon-btn px-2.5 py-1.5 rounded-xl text-[10px] font-tech">
+    📊 DATI
+  </button>
+
+  <!-- CONTROLS LEGEND (Desktop bottom-right) -->
+  <div class="fixed right-3 bottom-3 z-20 hidden lg:block glass-panel rounded-2xl px-3 py-2 text-[10px] text-slate-300 space-y-1 pointer-events-none">
+    <div class="font-tech text-cyan-300 tracking-wider mb-1">COMANDI</div>
+    <div><span class="font-tech text-white">WASD / Frecce</span> — Traslazione Omni</div>
+    <div><span class="font-tech text-white">Q / E</span> — Rotazione su asse</div>
+    <div><span class="font-tech text-white">Mouse</span> — Orbita e zoom 3D</div>
+  </div>
+
+  <!-- TOUCH / MOBILE CONTROLS (Always usable on touch & pointer devices) -->
+  <div id="touch-controls" class="fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none lg:hidden">
+    <!-- Virtual Joystick -->
+    <div id="joystick-base" class="pointer-events-auto">
+      <div id="joystick-knob"></div>
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40 text-[9px] font-tech text-cyan-200">
+        <span class="absolute top-1.5">N</span>
+        <span class="absolute bottom-1.5">S</span>
+        <span class="absolute left-2">O</span>
+        <span class="absolute right-2">E</span>
+      </div>
+    </div>
+
+    <!-- Rotation Buttons Q / E -->
+    <div class="flex items-center gap-2.5 pointer-events-auto">
+      <button id="btn-rot-left" class="glass-panel neon-btn w-14 h-14 rounded-2xl font-tech text-base flex flex-col items-center justify-center active:scale-95">
+        <span>↺</span>
+        <span class="text-[9px] text-cyan-200">Q</span>
+      </button>
+      <button id="btn-rot-right" class="glass-panel neon-btn w-14 h-14 rounded-2xl font-tech text-base flex flex-col items-center justify-center active:scale-95">
+        <span>↻</span>
+        <span class="text-[9px] text-cyan-200">E</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- START / MISSION MENU MODAL -->
+  <div id="menu-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#04060e]/85 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-7 border border-cyan-400/40 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="text-center space-y-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-tech tracking-widest text-cyan-300">
+          SIMULATORE DI CINEMATICA MECANUM
+        </div>
+        <h1 class="font-tech text-2xl sm:text-4xl font-extrabold tracking-wider text-white glow-text-cyan">
+          ROBOT CHALLENGE <span class="text-purple-400 glow-text-violet">MISSION 31</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+          Controlla un rover omnidirezionale a 4 ruote Mecanum in un laboratorio futuristico 3D. Sperimenta cinematica inversa, traslazione laterale, accelerazione centripeta e aderenza.
+        </p>
+      </div>
+
+      <!-- Mission Selection Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button data-mission="1" class="mission-card text-left glass-panel rounded-2xl p-3.5 border border-cyan-400/60 bg-cyan-500/10 transition-all hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-tech text-xs text-cyan-300">MISSIONE 1</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/25 text-blue-200 font-tech">BASE</span>
+          </div>
+          <div class="font-semibold text-sm text-white">Percorso a ostacoli</div>
+          <p class="text-[11px] text-slate-300 mt-1">Raggiungi la zona traguardo evitando i pilastri energetici al neon.</p>
+        </button>
+
+        <button data-mission="2" class="mission-card text-left glass-panel rounded-2xl p-3.5 border border-white/15 transition-all hover:border-cyan-400/50 hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-tech text-xs text-purple-300">MISSIONE 2</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 font-tech">OMNI</span>
+          </div>
+          <div class="font-semibold text-sm text-white">Movimento omnidirezionale</div>
+          <p class="text-[11px] text-slate-300 mt-1">Attraversa 4 checkpoint in sequenza usando spostamenti laterali e diagonali.</p>
+        </button>
+
+        <button data-mission="3" class="mission-card text-left glass-panel rounded-2xl p-3.5 border border-white/15 transition-all hover:border-cyan-400/50 hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-tech text-xs text-amber-300">MISSIONE 3</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-tech">FISICA</span>
+          </div>
+          <div class="font-semibold text-sm text-white">Curva e stabilità</div>
+          <p class="text-[11px] text-slate-300 mt-1">Affronta il corridoio curvo controllando velocità e accelerazione centripeta.</p>
+        </button>
+
+        <button data-mission="4" class="mission-card text-left glass-panel rounded-2xl p-3.5 border border-white/15 transition-all hover:border-cyan-400/50 hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-tech text-xs text-emerald-300">MISSIONE 4</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 font-tech">LIBERA</span>
+          </div>
+          <div class="font-semibold text-sm text-white">Missione libera</div>
+          <p class="text-[11px] text-slate-300 mt-1">Esplora il laboratorio senza limiti e testa le modalità di aderenza.</p>
+        </button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/10">
+        <div class="text-[11px] text-slate-400 text-center sm:text-left">
+          PC: <span class="text-slate-200">WASD / Frecce + Q/E + Mouse</span> • Mobile: <span class="text-slate-200">Joystick + Pulsanti</span>
+        </div>
+        <button id="btn-start-mission" class="w-full sm:w-auto px-8 py-3 rounded-2xl font-tech font-bold text-sm tracking-widest text-white bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 shadow-lg shadow-cyan-500/30 hover:scale-105 transition-transform">
+          AVVIA MISSIONE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="pause-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#04060e]/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-sm w-full p-6 text-center space-y-4 border border-cyan-400/40">
+      <h2 class="font-tech text-2xl text-cyan-300 tracking-widest">PAUSA</h2>
+      <p class="text-xs text-slate-300">Simulazione sospesa.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-resume" class="neon-btn active py-2.5 rounded-xl font-tech text-xs tracking-wider">RIPRENDI</button>
+        <button id="btn-pause-reset" class="neon-btn py-2.5 rounded-xl font-tech text-xs tracking-wider">RICOMINCIA</button>
+        <button id="btn-pause-menu" class="neon-btn py-2.5 rounded-xl font-tech text-xs tracking-wider">MENU MISSIONI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MISSION COMPLETE MODAL -->
+  <div id="complete-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#04060e]/80 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center space-y-5 border border-emerald-400/50 shadow-2xl">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-2xl shadow-lg">🏆</div>
+      <div>
+        <div class="font-tech text-[10px] tracking-widest text-emerald-300">OBIETTIVO RAGGIUNTO</div>
+        <h2 class="font-tech text-2xl text-white mt-1">MISSIONE COMPLETATA!</h2>
+        <p id="complete-mission-name" class="text-xs text-slate-300 mt-1"></p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[9px] text-slate-400">Tempo</div>
+          <div id="complete-time" class="font-tech text-sm text-cyan-300">00:00.0</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[9px] text-slate-400">Punteggio</div>
+          <div id="complete-score" class="font-tech text-sm text-emerald-300">1000</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[9px] text-slate-400">Urti</div>
+          <div id="complete-collisions" class="font-tech text-sm text-rose-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-complete-retry" class="flex-1 neon-btn py-2.5 rounded-xl font-tech text-xs">RIPROVA</button>
+        <button id="btn-complete-menu" class="flex-1 py-2.5 rounded-xl font-tech text-xs font-bold text-white bg-gradient-to-r from-cyan-500 to-purple-600">ALTRA MISSIONE</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ROBOT CHALLENGE — MISSION 31
+    // Simulatore interattivo di cinematica e dinamica per rover a ruote Mecanum
+    // =========================================================================
+
+    (function () {
+      'use strict';
+
+      // --- COSTANTI DI GIOCO E FISICA ---
+      const ARENA_HALF = 24; // Laboratorio 48m x 48m
+      const ROVER_RADIUS = 1.25;
+      const WHEEL_BASE_L = 1.15; // Distanza efficace (lx + ly) per la cinematica inversa
+      const MAX_SPEED = 7.5;     // m/s
+      const MAX_OMEGA = 2.6;     // rad/s
+      const GRAVITY = 9.81;      // m/s²
+      const WHEEL_RADIUS = 0.36; // m
+
+      const SURFACES = {
+        rubber:  { name: 'GOMMA',    mu: 1.15, accel: 11.5, drag: 4.5, color: 0x00ffaa },
+        asphalt: { name: 'ASFALTO',  mu: 0.85, accel: 8.5,  drag: 3.4, color: 0x0088ff },
+        ice:     { name: 'GHIACCIO', mu: 0.28, accel: 3.8,  drag: 0.9, color: 0x00f0ff }
+      };
+
+      // --- DEFINIZIONE DELLE 4 MISSIONI ---
+      const MISSIONS = {
+        1: {
+          id: 1,
+          name: 'MISSIONE 1 — Percorso a ostacoli',
+          objective: 'Raggiungi il traguardo',
+          start: { x: 0, z: 16, heading: 0 },
+          target: { x: 0, z: -17, r: 2.6 },
+          checkpoints: [],
+          obstacles: [
+            { x: -4.5, z: 9, w: 7, d: 1.4, h: 2.4 },
+            { x: 4.5,  z: 2, w: 7, d: 1.4, h: 2.4 },
+            { x: -4.0, z: -5, w: 8, d: 1.4, h: 2.4 },
+            { x: 5.5,  z: -11, w: 6, d: 1.4, h: 2.4 },
+            { x: -10,  z: -11, w: 2.2, d: 2.2, h: 3.0 },
+            { x: 10,   z: 8, w: 2.2, d: 2.2, h: 3.0 }
+          ]
+        },
+        2: {
+          id: 2,
+          name: 'MISSIONE 2 — Movimento omnidirezionale',
+          objective: 'Checkpoint 1/4',
+          start: { x: 0, z: 0, heading: 0 },
+          target: null,
+          checkpoints: [
+            { x: -9, z: 0,  r: 2.1, reached: false },
+            { x: -9, z: -9, r: 2.1, reached: false },
+            { x: 9,  z: -9, r: 2.1, reached: false },
+            { x: 9,  z: 7,  r: 2.1, reached: false }
+          ],
+          obstacles: [
+            { x: 0, z: -9, w: 2.0, d: 2.0, h: 2.6 },
+            { x: 0, z: 7,  w: 2.0, d: 2.0, h: 2.6 },
+            { x: -4.5, z: -4.5, w: 1.6, d: 1.6, h: 2.0 },
+            { x: 4.5,  z: -4.5, w: 1.6, d: 1.6, h: 2.0 }
+          ]
+        },
+        3: {
+          id: 3,
+          name: 'MISSIONE 3 — Curva e stabilità',
+          objective: 'Completa la curva',
+          start: { x: -13, z: 14, heading: 0 },
+          target: { x: 14, z: -12, r: 2.6 },
+          checkpoints: [
+            { x: -13, z: -2, r: 2.2, reached: false },
+            { x: -3,  z: -12, r: 2.2, reached: false }
+          ],
+          obstacles: [
+            // Barriere interne e esterne della curva
+            { x: -6, z: 6,  w: 2.2, d: 12, h: 2.2 },
+            { x: 3,  z: -2, w: 14,  d: 2.2, h: 2.2 },
+            { x: -19, z: 2, w: 1.8, d: 18, h: 2.0 },
+            { x: -6, z: -19, w: 20, d: 1.8, h: 2.0 }
+          ]
+        },
+        4: {
+          id: 4,
+          name: 'MISSIONE 4 — Missione libera',
+          objective: 'Esplorazione libera',
+          start: { x: 0, z: 4, heading: 0 },
+          target: null,
+          checkpoints: [],
+          obstacles: [
+            { x: -10, z: -8, w: 3, d: 3, h: 2.8 },
+            { x: 10,  z: -8, w: 3, d: 3, h: 2.8 },
+            { x: -10, z: 10, w: 2.5, d: 2.5, h: 2.0 },
+            { x: 10,  z: 10, w: 2.5, d: 2.5, h: 2.0 }
+          ]
+        }
+      };
+
+      // --- STATO GLOBALE ---
+      const state = {
+        mode: 'menu', // 'menu', 'playing', 'paused', 'complete'
+        viewMode: '3d', // '3d', '2d', 'dual'
+        missionId: 1,
+        surfaceKey: 'rubber',
+        elapsed: 0,
+        score: 1000,
+        collisions: 0,
+        collisionCooldown: 0,
+        obstacleWarning: false,
+
+        // Stato cinematica rover (coordinate Three.js: +X destra, -Z avanti)
+        rover: {
+          x: 0,
+          z: 0,
+          heading: 0, // rad, 0 punta verso -Z
+          vxWorld: 0,
+          vzWorld: 0,
+          vxLocal: 0, // avanti (+) / indietro (-)
+          vyLocal: 0, // destra (+) / sinistra (-)
+          omega: 0,   // rad/s (+ antiorario)
+          speed: 0,
+          prevSpeed: 0,
+          accel: 0,
+          centripetal: 0,
+          distance: 0,
+          risk: 0,
+          slipping: false,
+          wheelVel: { fl: 0, fr: 0, rl: 0, rr: 0 }, // m/s lineari su ogni ruota
+          wheelRPM: { fl: 0, fr: 0, rl: 0, rr: 0 }
+        },
+
+        // Scia traiettoria per mappa 2D
+        trail: [],
+        activeCheckpoints: [],
+        activeObstacles: [],
+        activeTarget: null
+      };
+
+      // Input PC & Touch
+      const keys = {};
+      const touchInput = { x: 0, y: 0, rotLeft: false, rotRight: false };
+
+      // --- ELEMENTI DOM ---
+      const viewportsEl = document.getElementById('viewports');
+      const view3dEl = document.getElementById('view3d-container');
+      const view2dCanvas = document.getElementById('view2d-canvas');
+      const ctx2d = view2dCanvas.getContext('2d');
+      const damageFlash = document.getElementById('damage-flash');
+      const toastEl = document.getElementById('toast');
+      const toastText = document.getElementById('toast-text');
+      const menuModal = document.getElementById('menu-modal');
+      const pauseModal = document.getElementById('pause-modal');
+      const completeModal = document.getElementById('complete-modal');
+
+      // --- VARIABILI THREE.JS ---
+      let scene, camera, renderer, controls;
+      let roverGroup, roverBodyGroup, lidarMesh;
+      let wheelMeshes = {}; // fl, fr, rl, rr
+      let missionGroup;     // ostacoli, checkpoint, traguardo
+      let targetRingMesh = null;
+      let checkpointMeshes = [];
+      let clock = new THREE.Clock();
+      let toastTimeout = null;
+
+      // =====================================================================
+      // INIZIALIZZAZIONE SCENA THREE.JS
+      // =====================================================================
+      function initThree() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x060812);
+        scene.fog = new THREE.FogExp2(0x060812, 0.015);
+
+        const w = view3dEl.clientWidth || window.innerWidth;
+        const h = view3dEl.clientHeight || window.innerHeight;
+
+        camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 160);
+        camera.position.set(0, 12, 22);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        view3dEl.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        controls.minDistance = 4;
+        controls.maxDistance = 48;
+
+        // Luci futuristiche
+        const hemiLight = new THREE.HemisphereLight(0x4488ff, 0x100822, 0.8);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xaad8ff, 1.15);
+        dirLight.position.set(18, 28, 16);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 75;
+        const d = 28;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        const pLight1 = new THREE.PointLight(0x00f0ff, 1.5, 45);
+        pLight1.position.set(-14, 6, -14);
+        scene.add(pLight1);
+
+        const pLight2 = new THREE.PointLight(0x8a2be2, 1.5, 45);
+        pLight2.position.set(14, 6, 14);
+        scene.add(pLight2);
+
+        // Pavimento e griglia luminosa
+        buildEnvironment();
+
+        // Rover con 4 ruote Mecanum
+        buildRover();
+
+        // Gruppo dinamico per gli oggetti della missione
+        missionGroup = new THREE.Group();
+        scene.add(missionGroup);
+      }
+
+      function buildEnvironment() {
+        // Piano principale
+        const floorGeo = new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0a0f1f,
+          roughness: 0.45,
+          metalness: 0.35
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Griglia neon
+        const grid = new THREE.GridHelper(ARENA_HALF * 2, 24, 0x00f0ff, 0x162447);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        // Muri perimetrali con fascia luminosa
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x0d1328,
+          roughness: 0.4,
+          metalness: 0.6
+        });
+        const stripMat = new THREE.MeshBasicMaterial({ color: 0x0088ff });
+        const len = ARENA_HALF * 2;
+        const wallSpecs = [
+          { x: 0, z: -ARENA_HALF, w: len, d: 0.6 },
+          { x: 0, z: ARENA_HALF,  w: len, d: 0.6 },
+          { x: -ARENA_HALF, z: 0, w: 0.6, d: len },
+          { x: ARENA_HALF,  z: 0, w: 0.6, d: len }
+        ];
+        wallSpecs.forEach((s) => {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(s.w, 1.4, s.d), wallMat);
+          wall.position.set(s.x, 0.7, s.z);
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          scene.add(wall);
+
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(s.w * 0.99, 0.1, s.d * 1.05), stripMat);
+          strip.position.set(s.x, 1.25, s.z);
+          scene.add(strip);
+        });
+      }
+
+      // Costruisce una singola ruota Mecanum con rulli inclinati a 45°
+      function createMecanumWheel(rollerSign) {
+        const wheelGroup = new THREE.Group();
+
+        // Cerchio/mozzo centrale
+        const hubGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.34, 18);
+        hubGeo.rotateZ(Math.PI / 2);
+        const hubMat = new THREE.MeshStandardMaterial({
+          color: 0x1a2238,
+          metalness: 0.8,
+          roughness: 0.25
+        });
+        const hub = new THREE.Mesh(hubGeo, hubMat);
+        hub.castShadow = true;
+        wheelGroup.add(hub);
+
+        // Anelli laterali ciano
+        const rimGeo = new THREE.TorusGeometry(0.26, 0.025, 8, 24);
+        rimGeo.rotateY(Math.PI / 2);
+        const rimMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+        const rimL = new THREE.Mesh(rimGeo, rimMat);
+        rimL.position.x = -0.17;
+        const rimR = new THREE.Mesh(rimGeo, rimMat);
+        rimR.position.x = 0.17;
+        wheelGroup.add(rimL, rimR);
+
+        // Rulli inclinati a 45° attorno alla circonferenza
+        const rollerCount = 10;
+        const rollerGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.34, 10);
+        const rollerMat = new THREE.MeshStandardMaterial({
+          color: 0x0c101b,
+          emissive: 0x003355,
+          emissiveIntensity: 0.4,
+          roughness: 0.85,
+          metalness: 0.2
+        });
+
+        for (let i = 0; i < rollerCount; i++) {
+          const angle = (i / rollerCount) * Math.PI * 2;
+          const rPivot = new THREE.Group();
+          rPivot.rotation.x = angle;
+
+          const roller = new THREE.Mesh(rollerGeo, rollerMat);
+          roller.position.y = WHEEL_RADIUS - 0.055;
+          // Inclinazione a 45° alternata (X-configuration)
+          roller.rotation.z = Math.PI / 2;
+          roller.rotation.y = rollerSign * (Math.PI / 4);
+          roller.castShadow = true;
+
+          rPivot.add(roller);
+          wheelGroup.add(rPivot);
+        }
+
+        return wheelGroup;
+      }
+
+      function buildRover() {
+        roverGroup = new THREE.Group();
+        roverBodyGroup = new THREE.Group();
+        roverGroup.add(roverBodyGroup);
+
+        // Telaio inferiore
+        const baseGeo = new THREE.BoxGeometry(1.45, 0.28, 2.05);
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x111a30,
+          metalness: 0.75,
+          roughness: 0.28
+        });
+        const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+        baseMesh.position.y = 0.48;
+        baseMesh.castShadow = true;
+        baseMesh.receiveShadow = true;
+        roverBodyGroup.add(baseMesh);
+
+        // Scocca superiore futuristica
+        const topGeo = new THREE.BoxGeometry(1.18, 0.26, 1.5);
+        const topMat = new THREE.MeshStandardMaterial({
+          color: 0x1b2b52,
+          metalness: 0.65,
+          roughness: 0.22
+        });
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(0, 0.74, 0.08);
+        topMesh.castShadow = true;
+        roverBodyGroup.add(topMesh);
+
+        // Strisce LED laterali viola/ciano
+        const ledMatCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+        const ledMatViolet = new THREE.MeshBasicMaterial({ color: 0x8a2be2 });
+
+        const ledL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 1.85), ledMatCyan);
+        ledL.position.set(-0.74, 0.52, 0);
+        const ledR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 1.85), ledMatCyan);
+        ledR.position.set(0.74, 0.52, 0);
+        roverBodyGroup.add(ledL, ledR);
+
+        // Barra frontale direzionale (indica chiaramente la parte anteriore -Z)
+        const frontVisor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.1), ledMatCyan);
+        frontVisor.position.set(0, 0.56, -1.03);
+        roverBodyGroup.add(frontVisor);
+
+        // Barra posteriore viola
+        const rearBar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.08), ledMatViolet);
+        rearBar.position.set(0, 0.56, 1.03);
+        roverBodyGroup.add(rearBar);
+
+        // Torretta LiDAR rotante
+        const lidarGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.24, 16);
+        const lidarMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: 0x8a2be2,
+          emissiveIntensity: 0.5,
+          metalness: 0.9,
+          roughness: 0.1
+        });
+        lidarMesh = new THREE.Mesh(lidarGeo, lidarMat);
+        lidarMesh.position.set(0, 0.98, -0.15);
+        lidarMesh.castShadow = true;
+        roverBodyGroup.add(lidarMesh);
+
+        // Luce sottoscocca (underglow)
+        const underGlow = new THREE.PointLight(0x00f0ff, 1.1, 6);
+        underGlow.position.set(0, 0.25, 0);
+        roverGroup.add(underGlow);
+
+        // 4 Ruote Mecanum in configurazione X (rulli inclinati alternati)
+        const wheelPositions = {
+          fl: { x: -0.92, z: -0.78, sign:  1 },
+          fr: { x:  0.92, z: -0.78, sign: -1 },
+          rl: { x: -0.92, z:  0.78, sign: -1 },
+          rr: { x:  0.92, z:  0.78, sign:  1 }
+        };
+
+        Object.keys(wheelPositions).forEach((key) => {
+          const p = wheelPositions[key];
+          const wMesh = createMecanumWheel(p.sign);
+          wMesh.position.set(p.x, WHEEL_RADIUS, p.z);
+          roverGroup.add(wMesh);
+          wheelMeshes[key] = wMesh;
+        });
+
+        scene.add(roverGroup);
+      }
+
+      // =====================================================================
+      // CARICAMENTO MISSIONE
+      // =====================================================================
+      function loadMission(missionId) {
+        const m = MISSIONS[missionId] || MISSIONS[1];
+        state.missionId = m.id;
+        state.elapsed = 0;
+        state.score = 1000;
+        state.collisions = 0;
+        state.collisionCooldown = 0;
+        state.obstacleWarning = false;
+        state.trail = [];
+
+        // Reset rover
+        state.rover.x = m.start.x;
+        state.rover.z = m.start.z;
+        state.rover.heading = m.start.heading;
+        state.rover.vxWorld = 0;
+        state.rover.vzWorld = 0;
+        state.rover.vxLocal = 0;
+        state.rover.vyLocal = 0;
+        state.rover.omega = 0;
+        state.rover.speed = 0;
+        state.rover.prevSpeed = 0;
+        state.rover.accel = 0;
+        state.rover.centripetal = 0;
+        state.rover.distance = 0;
+        state.rover.risk = 0;
+        state.rover.slipping = false;
+        state.rover.wheelVel = { fl: 0, fr: 0, rl: 0, rr: 0 };
+        state.rover.wheelRPM = { fl: 0, fr: 0, rl: 0, rr: 0 };
+
+        // Clona ostacoli, checkpoint, target
+        state.activeObstacles = m.obstacles.map((o) => ({ ...o }));
+        state.activeCheckpoints = m.checkpoints.map((c) => ({ ...c, reached: false }));
+        state.activeTarget = m.target ? { ...m.target } : null;
+
+        // Pulisci vecchi mesh missione
+        while (missionGroup.children.length > 0) {
+          missionGroup.remove(missionGroup.children[0]);
+        }
+        checkpointMeshes = [];
+        targetRingMesh = null;
+
+        // Crea ostacoli 3D
+        const obsMat = new THREE.MeshStandardMaterial({
+          color: 0x161b3a,
+          emissive: 0x8a2be2,
+          emissiveIntensity: 0.28,
+          roughness: 0.35,
+          metalness: 0.65
+        });
+        const edgeMat = new THREE.MeshBasicMaterial({ color: 0xff3366 });
+
+        state.activeObstacles.forEach((o) => {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), obsMat);
+          box.position.set(o.x, o.h / 2, o.z);
+          box.castShadow = true;
+          box.receiveShadow = true;
+          missionGroup.add(box);
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.06, 0.08, o.d + 0.06), edgeMat);
+          cap.position.set(o.x, o.h + 0.02, o.z);
+          missionGroup.add(cap);
+        });
+
+        // Crea checkpoint 3D
+        state.activeCheckpoints.forEach((c, idx) => {
+          const ringGeo = new THREE.TorusGeometry(c.r, 0.14, 12, 32);
+          ringGeo.rotateX(Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x00f0ff : 0x8a2be2 });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.set(c.x, 0.25, c.z);
+          missionGroup.add(ring);
+          checkpointMeshes.push(ring);
+        });
+
+        // Crea zona traguardo 3D
+        if (state.activeTarget) {
+          const t = state.activeTarget;
+          const tRingGeo = new THREE.TorusGeometry(t.r, 0.18, 14, 40);
+          tRingGeo.rotateX(Math.PI / 2);
+          const tRingMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa });
+          targetRingMesh = new THREE.Mesh(tRingGeo, tRingMat);
+          targetRingMesh.position.set(t.x, 0.22, t.z);
+          missionGroup.add(targetRingMesh);
+
+          const padGeo = new THREE.CircleGeometry(t.r - 0.1, 32);
+          padGeo.rotateX(-Math.PI / 2);
+          const padMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.18 });
+          const pad = new THREE.Mesh(padGeo, padMat);
+          pad.position.set(t.x, 0.04, t.z);
+          missionGroup.add(pad);
+        }
+
+        // Aggiorna posizione iniziale rover e camera
+        syncRover3D();
+        camera.position.set(m.start.x, 12, m.start.z + 16);
+        controls.target.set(m.start.x, 0.8, m.start.z);
+        controls.update();
+
+        // Aggiorna HUD
+        document.getElementById('hud-mission-name').textContent = m.name;
+        updateMissionObjectiveUI();
+        updateHUD();
+      }
+
+      function updateMissionObjectiveUI() {
+        const m = MISSIONS[state.missionId];
+        const el = document.getElementById('tel-objective');
+        if (m.id === 2) {
+          const done = state.activeCheckpoints.filter((c) => c.reached).length;
+          el.textContent = `Checkpoint ${done}/${state.activeCheckpoints.length}`;
+        } else {
+          el.textContent = m.objective;
+        }
+      }
+
+      // =====================================================================
+      // FISICA, CINEMATICA INVERSA MECANUM E COLLISIONI
+      // =====================================================================
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toastEl.classList.remove('opacity-0', '-translate-y-2');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        damageFlash.classList.add('active');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+          toastEl.classList.add('opacity-0', '-translate-y-2');
+          damageFlash.classList.remove('active');
+        }, 900);
+      }
+
+      function updatePhysics(dt) {
+        const r = state.rover;
+        const surf = SURFACES[state.surfaceKey];
+
+        // 1. Legge input (tastiera + joystick virtuale)
+        let cmdForward = touchInput.y; // +1 avanti (-Z locale)
+        let cmdRight   = touchInput.x; // +1 destra (+X locale)
+        let cmdOmega   = 0;
+
+        if (keys['KeyW'] || keys['ArrowUp'])    cmdForward += 1;
+        if (keys['KeyS'] || keys['ArrowDown'])  cmdForward -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) cmdRight   += 1;
+        if (keys['KeyA'] || keys['ArrowLeft'])  cmdRight   -= 1;
+        if (keys['KeyQ'] || touchInput.rotLeft) cmdOmega   += 1;
+        if (keys['KeyE'] || touchInput.rotRight) cmdOmega  -= 1;
+
+        // Normalizza vettore traslazione se > 1
+        const mag = Math.hypot(cmdForward, cmdRight);
+        if (mag > 1) {
+          cmdForward /= mag;
+          cmdRight /= mag;
+        }
+
+        const targetVxLocal = cmdForward * MAX_SPEED;
+        const targetVyLocal = cmdRight * MAX_SPEED;
+        const targetOmega   = cmdOmega * MAX_OMEGA;
+
+        // 2. Risposta dinamica con accelerazione e attrito/aderenza della superficie
+        const blend = Math.min(1, surf.accel * dt);
+        const dragFactor = Math.exp(-surf.drag * dt);
+
+        if (mag > 0.01) {
+          r.vxLocal += (targetVxLocal - r.vxLocal) * blend;
+          r.vyLocal += (targetVyLocal - r.vyLocal) * blend;
+        } else {
+          r.vxLocal *= dragFactor;
+          r.vyLocal *= dragFactor;
+        }
+
+        if (Math.abs(cmdOmega) > 0.01) {
+          r.omega += (targetOmega - r.omega) * Math.min(1, surf.accel * 1.1 * dt);
+        } else {
+          r.omega *= Math.exp(-surf.drag * 1.2 * dt);
+        }
+
+        // 3. Cinematica inversa Mecanum (convenzione segni coerente)
+        // v_FL = vx - vy - omega * L
+        // v_FR = vx + vy + omega * L
+        // v_RL = vx + vy - omega * L
+        // v_RR = vx - vy + omega * L
+        const vx = r.vxLocal;
+        const vy = r.vyLocal;
+        const wL = r.omega * WHEEL_BASE_L;
+
+        r.wheelVel.fl = vx - vy - wL;
+        r.wheelVel.fr = vx + vy + wL;
+        r.wheelVel.rl = vx + vy - wL;
+        r.wheelVel.rr = vx - vy + wL;
+
+        const mpsToRpm = 60 / (2 * Math.PI * WHEEL_RADIUS);
+        r.wheelRPM.fl = Math.round(r.wheelVel.fl * mpsToRpm);
+        r.wheelRPM.fr = Math.round(r.wheelVel.fr * mpsToRpm);
+        r.wheelRPM.rl = Math.round(r.wheelVel.rl * mpsToRpm);
+        r.wheelRPM.rr = Math.round(r.wheelVel.rr * mpsToRpm);
+
+        // 4. Integrazione orientamento e posizione mondo
+        r.heading += r.omega * dt;
+        const sinH = Math.sin(r.heading);
+        const cosH = Math.cos(r.heading);
+
+        // Trasforma velocità locale (vx avanti = -Z, vy destra = +X) in coordinate mondo
+        r.vxWorld = r.vyLocal * cosH - r.vxLocal * sinH;
+        r.vzWorld = -r.vyLocal * sinH - r.vxLocal * cosH;
+
+        const dx = r.vxWorld * dt;
+        const dz = r.vzWorld * dt;
+        r.x += dx;
+        r.z += dz;
+        r.distance += Math.hypot(dx, dz);
+
+        // 5. Metriche fisiche didattiche
+        r.prevSpeed = r.speed;
+        r.speed = Math.hypot(r.vxLocal, r.vyLocal);
+        r.accel = (r.speed - r.prevSpeed) / Math.max(dt, 0.001);
+        r.centripetal = Math.abs(r.speed * r.omega);
+
+        const maxGripAccel = surf.mu * GRAVITY;
+        const totalDemand = Math.hypot(r.accel, r.centripetal);
+        r.slipping = totalDemand > maxGripAccel * 0.85;
+        r.risk = Math.min(100, Math.round((totalDemand / (maxGripAccel * 1.35)) * 100));
+
+        // 6. Collisioni con muri perimetrali e ostacoli
+        if (state.collisionCooldown > 0) state.collisionCooldown -= dt;
+        let collided = false;
+        const limit = ARENA_HALF - ROVER_RADIUS - 0.3;
+
+        if (r.x < -limit) { r.x = -limit; r.vyLocal *= -0.4; r.vxLocal *= 0.5; collided = true; }
+        if (r.x > limit)  { r.x = limit;  r.vyLocal *= -0.4; r.vxLocal *= 0.5; collided = true; }
+        if (r.z < -limit) { r.z = -limit; r.vxLocal *= -0.4; r.vyLocal *= 0.5; collided = true; }
+        if (r.z > limit)  { r.z = limit;  r.vxLocal *= -0.4; r.vyLocal *= 0.5; collided = true; }
+
+        state.activeObstacles.forEach((o) => {
+          const hw = o.w / 2;
+          const hd = o.d / 2;
+          const closestX = Math.max(o.x - hw, Math.min(r.x, o.x + hw));
+          const closestZ = Math.max(o.z - hd, Math.min(r.z, o.z + hd));
+          const distX = r.x - closestX;
+          const distZ = r.z - closestZ;
+          const distSq = distX * distX + distZ * distZ;
+
+          if (distSq < ROVER_RADIUS * ROVER_RADIUS) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const overlap = ROVER_RADIUS - dist;
+            r.x += (distX / dist) * overlap;
+            r.z += (distZ / dist) * overlap;
+            r.vxLocal *= -0.35;
+            r.vyLocal *= -0.35;
+            collided = true;
+          }
+        });
+
+        state.obstacleWarning = collided;
+        if (collided && state.collisionCooldown <= 0) {
+          state.collisions += 1;
+          state.score = Math.max(0, state.score - 50);
+          state.collisionCooldown = 0.75;
+          showToast('COLLISIONE! -50 punti');
+        }
+
+        // 7. Verifica checkpoint e traguardo
+        state.activeCheckpoints.forEach((c, idx) => {
+          if (!c.reached) {
+            const d = Math.hypot(r.x - c.x, r.z - c.z);
+            if (d < c.r) {
+              c.reached = true;
+              state.score += 150;
+              if (checkpointMeshes[idx]) {
+                checkpointMeshes[idx].material.color.setHex(0x00ffaa);
+              }
+              updateMissionObjectiveUI();
+              showToast(`CHECKPOINT ${idx + 1} SUPERATO! +150`);
+              // Missione 2 si completa al raggiungimento dell'ultimo checkpoint
+              if (state.missionId === 2 && state.activeCheckpoints.every((cp) => cp.reached)) {
+                completeMission();
+              }
+            }
+          }
+        });
+
+        if (state.activeTarget) {
+          const d = Math.hypot(r.x - state.activeTarget.x, r.z - state.activeTarget.z);
+          if (d < state.activeTarget.r) {
+            completeMission();
+          }
+        }
+
+        // 8. Scia per mappa 2D
+        if (state.trail.length === 0 || Math.hypot(r.x - state.trail[state.trail.length - 1].x, r.z - state.trail[state.trail.length - 1].z) > 0.35) {
+          state.trail.push({ x: r.x, z: r.z });
+          if (state.trail.length > 260) state.trail.shift();
+        }
+
+        // Aggiorna cronometro
+        state.elapsed += dt;
+
+        // Sincronizza animazioni 3D
+        syncRover3D(dt);
+      }
+
+      function syncRover3D(dt = 0) {
+        const r = state.rover;
+        roverGroup.position.set(r.x, 0, r.z);
+        roverGroup.rotation.y = r.heading;
+
+        // Inclinazione dinamica del telaio (pitch/roll) dovuta ad accelerazione e curva
+        const targetPitch = Math.max(-0.12, Math.min(0.12, -r.accel * 0.01));
+        const targetRoll  = Math.max(-0.14, Math.min(0.14, r.centripetal * Math.sign(r.omega || 1) * 0.012));
+        roverBodyGroup.rotation.x += (targetPitch - roverBodyGroup.rotation.x) * 0.12;
+        roverBodyGroup.rotation.z += (targetRoll - roverBodyGroup.rotation.z) * 0.12;
+
+        // Rotazione delle 4 ruote Mecanum
+        if (dt > 0) {
+          wheelMeshes.fl.rotation.x -= (r.wheelVel.fl / WHEEL_RADIUS) * dt;
+          wheelMeshes.fr.rotation.x -= (r.wheelVel.fr / WHEEL_RADIUS) * dt;
+          wheelMeshes.rl.rotation.x -= (r.wheelVel.rl / WHEEL_RADIUS) * dt;
+          wheelMeshes.rr.rotation.x -= (r.wheelVel.rr / WHEEL_RADIUS) * dt;
+          if (lidarMesh) lidarMesh.rotation.y += dt * 4.5;
+        }
+      }
+
+      function completeMission() {
+        state.mode = 'complete';
+        const m = MISSIONS[state.missionId];
+        document.getElementById('complete-mission-name').textContent = m.name;
+        document.getElementById('complete-time').textContent = formatTime(state.elapsed);
+        document.getElementById('complete-score').textContent = state.score;
+        document.getElementById('complete-collisions').textContent = state.collisions;
+        completeModal.classList.remove('hidden');
+        completeModal.classList.add('flex');
+      }
+
+      // =====================================================================
+      // RENDERING MAPPA TATTICA 2D
+      // =====================================================================
+      function render2DMap() {
+        if (state.viewMode === '3d') return;
+
+        const w = view2dCanvas.width;
+        const h = view2dCanvas.height;
+        if (!w || !h) return;
+
+        ctx2d.clearRect(0, 0, w, h);
+
+        const size = Math.min(w, h) * 0.9;
+        const scale = size / (ARENA_HALF * 2);
+        const cx = w / 2;
+        const cy = h / 2;
+
+        const toSX = (wx) => cx + wx * scale;
+        const toSY = (wz) => cy + wz * scale;
+
+        // Griglia
+        ctx2d.strokeStyle = 'rgba(0, 240, 255, 0.12)';
+        ctx2d.lineWidth = 1;
+        for (let i = -ARENA_HALF; i <= ARENA_HALF; i += 4) {
+          ctx2d.beginPath();
+          ctx2d.moveTo(toSX(i), toSY(-ARENA_HALF));
+          ctx2d.lineTo(toSX(i), toSY(ARENA_HALF));
+          ctx2d.stroke();
+
+          ctx2d.beginPath();
+          ctx2d.moveTo(toSX(-ARENA_HALF), toSY(i));
+          ctx2d.lineTo(toSX(ARENA_HALF), toSY(i));
+          ctx2d.stroke();
+        }
+
+        // Bordo arena
+        ctx2d.strokeStyle = 'rgba(0, 136, 255, 0.7)';
+        ctx2d.lineWidth = 2.5;
+        ctx2d.strokeRect(toSX(-ARENA_HALF), toSY(-ARENA_HALF), ARENA_HALF * 2 * scale, ARENA_HALF * 2 * scale);
+
+        // Traiettoria percorsa
+        if (state.trail.length > 1) {
+          ctx2d.beginPath();
+          ctx2d.strokeStyle = 'rgba(0, 240, 255, 0.65)';
+          ctx2d.lineWidth = 2;
+          state.trail.forEach((p, idx) => {
+            if (idx === 0) ctx2d.moveTo(toSX(p.x), toSY(p.z));
+            else ctx2d.lineTo(toSX(p.x), toSY(p.z));
+          });
+          ctx2d.stroke();
+        }
+
+        // Ostacoli
+        state.activeObstacles.forEach((o) => {
+          ctx2d.fillStyle = 'rgba(138, 43, 226, 0.45)';
+          ctx2d.strokeStyle = '#ff3366';
+          ctx2d.lineWidth = 1.5;
+          const x = toSX(o.x - o.w / 2);
+          const y = toSY(o.z - o.d / 2);
+          ctx2d.fillRect(x, y, o.w * scale, o.d * scale);
+          ctx2d.strokeRect(x, y, o.w * scale, o.d * scale);
+        });
+
+        // Checkpoint
+        state.activeCheckpoints.forEach((c) => {
+          ctx2d.beginPath();
+          ctx2d.arc(toSX(c.x), toSY(c.z), c.r * scale, 0, Math.PI * 2);
+          ctx2d.fillStyle = c.reached ? 'rgba(0, 255, 170, 0.18)' : 'rgba(0, 240, 255, 0.15)';
+          ctx2d.strokeStyle = c.reached ? '#00ffaa' : '#00f0ff';
+          ctx2d.lineWidth = 2;
+          ctx2d.fill();
+          ctx2d.stroke();
+        });
+
+        // Traguardo
+        if (state.activeTarget) {
+          const t = state.activeTarget;
+          ctx2d.beginPath();
+          ctx2d.arc(toSX(t.x), toSY(t.z), t.r * scale, 0, Math.PI * 2);
+          ctx2d.fillStyle = 'rgba(0, 255, 170, 0.25)';
+          ctx2d.strokeStyle = '#00ffaa';
+          ctx2d.lineWidth = 2.5;
+          ctx2d.fill();
+          ctx2d.stroke();
+        }
+
+        // Rover
+        const r = state.rover;
+        ctx2d.save();
+        ctx2d.translate(toSX(r.x), toSY(r.z));
+        ctx2d.rotate(-r.heading);
+
+        // Corpo
+        const rw = 1.6 * scale;
+        const rh = 2.1 * scale;
+        ctx2d.fillStyle = '#0088ff';
+        ctx2d.strokeStyle = '#00f0ff';
+        ctx2d.lineWidth = 2;
+        ctx2d.fillRect(-rw / 2, -rh / 2, rw, rh);
+        ctx2d.strokeRect(-rw / 2, -rh / 2, rw, rh);
+
+        // Freccia direzione
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, -rh * 0.72);
+        ctx2d.lineTo(-rw * 0.28, -rh * 0.2);
+        ctx2d.lineTo(rw * 0.28, -rh * 0.2);
+        ctx2d.closePath();
+        ctx2d.fillStyle = '#00f0ff';
+        ctx2d.fill();
+        ctx2d.restore();
+      }
+
+      // =====================================================================
+      // AGGIORNAMENTO TELEMETRIA HUD
+      // =====================================================================
+      function formatTime(sec) {
+        const mins = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(mins).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+      }
+
+      function updateWheelBar(id, rpm) {
+        const maxRpm = 240;
+        const clamped = Math.max(-maxRpm, Math.min(maxRpm, rpm));
+        const pct = (Math.abs(clamped) / maxRpm) * 50;
+        const bar = document.getElementById(`bar-${id}`);
+        const lbl = document.getElementById(`rpm-${id}`);
+        if (!bar || !lbl) return;
+
+        lbl.textContent = rpm;
+        if (clamped >= 0) {
+          bar.style.left = '50%';
+          bar.style.width = `${pct}%`;
+          bar.style.backgroundColor = '#00f0ff';
+        } else {
+          bar.style.left = `${50 - pct}%`;
+          bar.style.width = `${pct}%`;
+          bar.style.backgroundColor = '#8a2be2';
+        }
+      }
+
+      function updateHUD() {
+        const r = state.rover;
+        document.getElementById('hud-timer').textContent = formatTime(state.elapsed);
+        document.getElementById('hud-score').textContent = state.score;
+        document.getElementById('hud-collisions').textContent = state.collisions;
+
+        document.getElementById('tel-speed').textContent = r.speed.toFixed(2);
+        document.getElementById('tel-accel').textContent = r.accel.toFixed(2);
+        document.getElementById('tel-centripetal').textContent = r.centripetal.toFixed(2);
+        document.getElementById('tel-dist').textContent = r.distance.toFixed(1);
+        document.getElementById('tel-pos-x').textContent = r.x.toFixed(1);
+        document.getElementById('tel-pos-y').textContent = (-r.z).toFixed(1);
+
+        const deg = (((-r.heading * 180) / Math.PI) % 360 + 360) % 360;
+        document.getElementById('tel-heading').textContent = Math.round(deg);
+
+        const gripStatus = document.getElementById('tel-grip-status');
+        if (r.risk > 75) {
+          gripStatus.textContent = 'PERICOLO!';
+          gripStatus.className = 'font-tech text-rose-400';
+        } else if (r.slipping) {
+          gripStatus.textContent = 'SLITTAMENTO';
+          gripStatus.className = 'font-tech text-amber-300';
+        } else {
+          gripStatus.textContent = 'STABILE';
+          gripStatus.className = 'font-tech text-emerald-300';
+        }
+
+        document.getElementById('tel-risk-pct').textContent = `${r.risk}%`;
+        document.getElementById('tel-risk-bar').style.width = `${r.risk}%`;
+
+        const obsStatus = document.getElementById('tel-obstacle-status');
+        if (state.obstacleWarning) {
+          obsStatus.textContent = 'URTO!';
+          obsStatus.className = 'font-tech text-rose-400';
+        } else {
+          obsStatus.textContent = 'VIA LIBERA';
+          obsStatus.className = 'font-tech text-emerald-300';
+        }
+
+        updateWheelBar('fl', r.wheelRPM.fl);
+        updateWheelBar('fr', r.wheelRPM.fr);
+        updateWheelBar('rl', r.wheelRPM.rl);
+        updateWheelBar('rr', r.wheelRPM.rr);
+      }
+
+      // =====================================================================
+      // RESIZE VIEWPORTS
+      // =====================================================================
+      function resizeViewports() {
+        const w3 = view3dEl.clientWidth;
+        const h3 = view3dEl.clientHeight;
+        if (w3 > 0 && h3 > 0 && renderer && camera) {
+          camera.aspect = w3 / h3;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w3, h3);
+        }
+        const c2 = document.getElementById('view2d-container');
+        if (c2.clientWidth > 0 && c2.clientHeight > 0) {
+          view2dCanvas.width = c2.clientWidth;
+          view2dCanvas.height = c2.clientHeight;
+        }
+      }
+
+      // =====================================================================
+      // LOOP DI ANIMAZIONE 60FPS
+      // =====================================================================
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        if (state.mode === 'playing') {
+          updatePhysics(dt);
+          updateHUD();
+        }
+
+        // Animazione pulsante su traguardo e checkpoint
+        const t = performance.now() * 0.003;
+        if (targetRingMesh) {
+          const s = 1 + Math.sin(t) * 0.04;
+          targetRingMesh.scale.set(s, s, 1);
+        }
+        checkpointMeshes.forEach((m, i) => {
+          const s = 1 + Math.sin(t + i) * 0.03;
+          m.scale.set(s, s, 1);
+        });
+
+        controls.update();
+        if (state.viewMode !== '2d') {
+          renderer.render(scene, camera);
+        }
+        render2DMap();
+      }
+
+      // =====================================================================
+      // EVENTI INTERFACCIA E CONTROLLI
+      // =====================================================================
+      function bindUIEvents() {
+        window.addEventListener('resize', resizeViewports);
+
+        // Tastiera
+        window.addEventListener('keydown', (e) => {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+          }
+          keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+        });
+
+        // Switch modalità vista (3D / 2D / Doppia)
+        document.querySelectorAll('.view-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.viewMode = btn.dataset.view;
+            viewportsEl.className = `mode-${state.viewMode}`;
+            setTimeout(resizeViewports, 30);
+          });
+        });
+
+        // Switch superficie / aderenza
+        document.querySelectorAll('.surface-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.surface-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.surfaceKey = btn.dataset.surface;
+          });
+        });
+
+        // Toggle telemetria su mobile
+        document.getElementById('btn-toggle-telemetry').addEventListener('click', () => {
+          document.getElementById('telemetry-panel').classList.toggle('hidden');
+        });
+
+        // Selezione missione nel menu
+        let selectedMission = 1;
+        document.querySelectorAll('.mission-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            document.querySelectorAll('.mission-card').forEach((c) => {
+              c.classList.remove('border-cyan-400/60', 'bg-cyan-500/10');
+              c.classList.add('border-white/15');
+            });
+            card.classList.add('border-cyan-400/60', 'bg-cyan-500/10');
+            card.classList.remove('border-white/15');
+            selectedMission = Number(card.dataset.mission);
+          });
+        });
+
+        // Avvio missione
+        document.getElementById('btn-start-mission').addEventListener('click', () => {
+          menuModal.classList.add('hidden');
+          pauseModal.classList.add('hidden');
+          completeModal.classList.add('hidden');
+          loadMission(selectedMission);
+          state.mode = 'playing';
+          resizeViewports();
+        });
+
+        // Pausa / Riprendi / Reset / Menu
+        const openPause = () => {
+          if (state.mode === 'playing') {
+            state.mode = 'paused';
+            pauseModal.classList.remove('hidden');
+            pauseModal.classList.add('flex');
+          } else if (state.mode === 'paused') {
+            state.mode = 'playing';
+            pauseModal.classList.add('hidden');
+            pauseModal.classList.remove('flex');
+          }
+        };
+
+        document.getElementById('btn-pause').addEventListener('click', openPause);
+        document.getElementById('btn-resume').addEventListener('click', openPause);
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          loadMission(state.missionId);
+          state.mode = 'playing';
+        });
+        document.getElementById('btn-pause-reset').addEventListener('click', () => {
+          pauseModal.classList.add('hidden');
+          pauseModal.classList.remove('flex');
+          loadMission(state.missionId);
+          state.mode = 'playing';
+        });
+        document.getElementById('btn-menu').addEventListener('click', () => {
+          state.mode = 'menu';
+          pauseModal.classList.add('hidden');
+          completeModal.classList.add('hidden');
+          menuModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-pause-menu').addEventListener('click', () => {
+          state.mode = 'menu';
+          pauseModal.classList.add('hidden');
+          menuModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-complete-retry').addEventListener('click', () => {
+          completeModal.classList.add('hidden');
+          completeModal.classList.remove('flex');
+          loadMission(state.missionId);
+          state.mode = 'playing';
+        });
+        document.getElementById('btn-complete-menu').addEventListener('click', () => {
+          state.mode = 'menu';
+          completeModal.classList.add('hidden');
+          completeModal.classList.remove('flex');
+          menuModal.classList.remove('hidden');
+        });
+
+        // Joystick virtuale (Pointer Events per PC touch e smartphone)
+        const joyBase = document.getElementById('joystick-base');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyActive = false;
+
+        const updateJoystick = (clientX, clientY) => {
+          const rect = joyBase.getBoundingClientRect();
+          const maxR = rect.width / 2 - 22;
+          let dx = clientX - (rect.left + rect.width / 2);
+          let dy = clientY - (rect.top + rect.height / 2);
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          touchInput.x = dx / maxR;
+          touchInput.y = -dy / maxR;
+        };
+
+        joyBase.addEventListener('pointerdown', (e) => {
+          joyActive = true;
+          joyBase.setPointerCapture(e.pointerId);
+          updateJoystick(e.clientX, e.clientY);
+        });
+        joyBase.addEventListener('pointermove', (e) => {
+          if (!joyActive) return;
+          updateJoystick(e.clientX, e.clientY);
+        });
+        const resetJoystick = () => {
+          joyActive = false;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+          touchInput.x = 0;
+          touchInput.y = 0;
+        };
+        joyBase.addEventListener('pointerup', resetJoystick);
+        joyBase.addEventListener('pointercancel', resetJoystick);
+
+        // Pulsanti rotazione Q / E
+        const btnRotL = document.getElementById('btn-rot-left');
+        const btnRotR = document.getElementById('btn-rot-right');
+        btnRotL.addEventListener('pointerdown', () => (touchInput.rotLeft = true));
+        btnRotL.addEventListener('pointerup', () => (touchInput.rotLeft = false));
+        btnRotL.addEventListener('pointerleave', () => (touchInput.rotLeft = false));
+        btnRotR.addEventListener('pointerdown', () => (touchInput.rotRight = true));
+        btnRotR.addEventListener('pointerup', () => (touchInput.rotRight = false));
+        btnRotR.addEventListener('pointerleave', () => (touchInput.rotRight = false));
+      }
+
+      // --- AVVIO ---
+      window.addEventListener('load', () => {
+        initThree();
+        bindUIEvents();
+        loadMission(1);
+        resizeViewports();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
